@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 날씨</title>
+<meta name="claude:search" content="실시간 날씨 홈페이지. 도시를 검색하거나 현재 위치로 지금 기온, 시간별 예보, 7일 예보, 일출·일몰과 자외선 정보를 본다. 날씨에 따라 바뀌는 하늘 그림이 화면 위쪽을 채운다.">
+<meta name="description" content="도시를 검색하거나 현재 위치로 지금 날씨, 시간별 예보, 7일 예보를 확인하는 날씨 홈페이지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f7fb,#0b1220);--ink:light-dark(#0d1b2a,#eef3fb);--mute:light-dark(#4b5b6e,#9fb0c6);
+  --card:light-dark(#ffffff,#131d30);--line:light-dark(#dde5ef,#24314a);--acc:#ff7a1a;--rain:#2f80ed}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+
+/* 상단 */
+header{position:relative;z-index:2;color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:18px}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.02em}
+form{display:flex;gap:8px;flex:1 1 320px;max-width:460px}
+form input{flex:1;height:44px;border-radius:22px;border:0;padding:0 18px;font-size:16px;background:rgba(255,255,255,.92);color:#0d1b2a}
+.btn{height:44px;border-radius:22px;border:0;padding:0 16px;background:rgba(255,255,255,.18);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.3)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#sugg{position:absolute;z-index:5;margin-top:4px;background:#fff;color:#0d1b2a;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.2);overflow:hidden;min-width:260px}
+#sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:12px 16px;cursor:pointer}
+#sugg button:hover,#sugg button:focus{background:#eef3fb}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;cursor:pointer}
+.chips button[aria-pressed=true]{background:#fff;color:#0d1b2a;border-color:#fff}
+
+/* 히어로 */
+.hero{position:relative;color:#fff;overflow:hidden;background:var(--sky,linear-gradient(#3a8dde,#9fd0ff))}
+.hero svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.now{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:end;padding-block:clamp(40px,8vw,110px) 36px;min-height:min(62vh,560px)}
+.place{font-size:clamp(22px,3vw,30px);font-weight:600}
+.date{opacity:.85}
+.temp{font-size:clamp(88px,16vw,180px);font-weight:800;line-height:.95;letter-spacing:-.05em;margin:8px 0}
+.temp sup{font-size:.35em;vertical-align:.95em;font-weight:600}
+.desc{font-size:clamp(22px,3vw,32px);font-weight:600}
+.hilo{opacity:.9;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-self:end}
+.stat{background:rgba(0,0,0,.18);border-radius:16px;padding:14px 16px}
+.stat b{display:block;font-size:26px;line-height:1.1}
+.stat span{font-size:14px;opacity:.9}
+.now>div:first-child{text-shadow:0 1px 3px rgba(0,0,0,.35),0 2px 18px rgba(0,0,0,.25)}
+
+/* 섹션 */
+section.band{padding-block:clamp(28px,4vw,56px)}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.1;margin:0 0 16px;font-weight:800}
+.hours{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.hr{flex:none;width:76px;scroll-snap-align:start;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 6px}
+.hr.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.hr svg{width:40px;height:40px;display:block;margin:6px auto}
+.hr .t{font-weight:800;font-size:18px}
+.hr .p{font-size:13px;color:var(--rain);font-weight:600}
+.hr small{font-size:13px;color:var(--mute)}
+
+.days{display:grid;gap:6px}
+.day{display:grid;grid-template-columns:5.5em 40px 3.4em minmax(0,1fr) 3em 3em;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 16px}
+.day svg{width:36px;height:36px}
+.day .n{font-weight:600}
+.day .n small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.day .p{color:var(--rain);font-size:14px;font-weight:600;text-align:right}
+.day .lo{color:var(--mute);text-align:right}
+.day .hi{font-weight:800}
+.track{position:relative;height:8px;border-radius:4px;background:var(--line)}
+.track i{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#4fa3ff,#ffb21a,#ff5a1a)}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.info{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.info span{color:var(--mute);font-size:14px}
+.info b{display:block;font-size:30px;font-weight:800;line-height:1.2}
+.info p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.meter{height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc)}
+
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding-block:24px}
+footer a{color:inherit}
+#msg{position:relative;z-index:1;background:rgba(0,0,0,.35);border-radius:12px;padding:10px 14px;margin-top:10px;display:none}
+#msg.show{display:block}
+
+@media(max-width:720px){
+  .now{grid-template-columns:minmax(0,1fr);min-height:0}
+  .day{grid-template-columns:4.6em 32px minmax(0,1fr) 2.6em 2.6em;gap:8px;padding:10px 12px}
+  .day .p{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .drift{animation:drift 60s linear infinite}
+  .fall{animation:fall 1s linear infinite}
+  @keyframes drift{from{transform:translateX(-10%)}to{transform:translateX(10%)}}
+  @keyframes fall{from{transform:translateY(-40px)}to{transform:translateY(40px)}}
+}
+</style>
+</head>
+<body>
+
+<div class="hero" id="hero">
+  <svg class="scene" id="scene" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 600" aria-hidden="true"></svg>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <div class="logo">오늘의 날씨</div>
+      <form id="f" autocomplete="off" role="search">
+        <div style="position:relative;flex:1;display:flex">
+          <input id="q" type="search" placeholder="도시 검색 (예: 수원, 도쿄, Paris)" aria-label="도시 검색">
+          <div id="sugg" hidden></div>
+        </div>
+        <button class="btn" id="geo" type="button">현재 위치</button>
+      </form>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+</header>
+  <div class="wrap">
+    <div class="now">
+      <div>
+        <div class="place" id="place">불러오는 중…</div>
+        <div class="date" id="date"></div>
+        <div class="temp" id="temp">--<sup>°</sup></div>
+        <div class="desc" id="desc"></div>
+        <div class="hilo" id="hilo"></div>
+        <div id="msg"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="band">
+    <h2>시간별 예보</h2>
+    <div class="hours" id="hours"></div>
+  </section>
+  <section class="band" style="padding-top:0">
+    <h2>7일 예보</h2>
+    <div class="days" id="days"></div>
+  </section>
+  <section class="band" style="padding-top:0">
+    <h2>오늘의 자세한 정보</h2>
+    <div class="grid2" id="detail"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">날씨 데이터: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · 15분마다 자동으로 새로고침됩니다.</div>
+</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const CITIES = [
+  {name:'서울',lat:37.5665,lon:126.978},{name:'부산',lat:35.1796,lon:129.0756},
+  {name:'인천',lat:37.4563,lon:126.7052},{name:'대구',lat:35.8714,lon:128.6014},
+  {name:'대전',lat:36.3504,lon:127.3845},{name:'광주',lat:35.1595,lon:126.8526},
+  {name:'울산',lat:35.5384,lon:129.3114},{name:'수원',lat:37.2636,lon:127.0286},
+  {name:'강릉',lat:37.7519,lon:128.8761},{name:'제주',lat:33.4996,lon:126.5312}
+];
+
+// WMO 날씨 코드 → 한글 설명과 아이콘 종류
+const WMO = {
+  0:['맑음','sun'],1:['대체로 맑음','sun'],2:['구름 조금','partly'],3:['흐림','cloud'],
+  45:['안개','fog'],48:['짙은 안개','fog'],
+  51:['약한 이슬비','drizzle'],53:['이슬비','drizzle'],55:['강한 이슬비','drizzle'],
+  56:['어는 이슬비','drizzle'],57:['강한 어는 이슬비','drizzle'],
+  61:['약한 비','rain'],63:['비','rain'],65:['강한 비','rain'],66:['어는 비','rain'],67:['강한 어는 비','rain'],
+  71:['약한 눈','snow'],73:['눈','snow'],75:['많은 눈','snow'],77:['싸락눈','snow'],
+  80:['약한 소나기','rain'],81:['소나기','rain'],82:['강한 소나기','rain'],
+  85:['약한 눈소나기','snow'],86:['강한 눈소나기','snow'],
+  95:['뇌우','storm'],96:['우박 동반 뇌우','storm'],99:['강한 우박 뇌우','storm']
+};
+const wmo = c => WMO[c] || ['알 수 없음','cloud'];
+
+// 작은 아이콘 (SVG)
+function icon(kind, night){
+  const sun = night
+    ? '<path d="M27 8a12 12 0 1 0 9 17A10 10 0 0 1 27 8z" fill="#ffd77a"/>'
+    : '<circle cx="24" cy="20" r="9" fill="#ffb21a"/><g stroke="#ffb21a" stroke-width="3" stroke-linecap="round"><path d="M24 4v4M24 32v4M8 20h4M36 20h4M12.7 8.7l2.8 2.8M32.5 28.5l2.8 2.8M12.7 31.3l2.8-2.8M32.5 11.5l2.8-2.8"/></g>';
+  const cloud = (c='#c9d3df') => `<path d="M14 40h22a9 9 0 0 0 0-18 12 12 0 0 0-23 3 7.5 7.5 0 0 0 1 15z" fill="${c}"/>`;
+  const drops = (n,col) => Array.from({length:n},(_,i)=>`<path d="M${17+i*8} 43l-2 5" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`).join('');
+  const flakes = '<g fill="#9fc4ff"><circle cx="17" cy="45" r="2.2"/><circle cx="25" cy="47" r="2.2"/><circle cx="33" cy="45" r="2.2"/></g>';
+  let b = '';
+  if (kind==='sun') b = sun;
+  else if (kind==='partly') b = `<g transform="translate(-6 -6) scale(.85)">${sun}</g>`+cloud('#dfe6ef');
+  else if (kind==='cloud') b = cloud();
+  else if (kind==='fog') b = '<g stroke="#b6c2cf" stroke-width="3.5" stroke-linecap="round"><path d="M8 18h32M12 26h28M8 34h30M14 42h22"/></g>';
+  else if (kind==='drizzle') b = `<g transform="translate(0 -6)">${cloud()}</g>`+drops(3,'#5aa2ff');
+  else if (kind==='rain') b = `<g transform="translate(0 -6)">${cloud('#a9b6c5')}</g>`+drops(3,'#2f80ed');
+  else if (kind==='snow') b = `<g transform="translate(0 -6)">${cloud()}</g>`+flakes;
+  else if (kind==='storm') b = `<g transform="translate(0 -6)">${cloud('#8f9bab')}</g><path d="M25 34l-5 8h5l-3 7 8-10h-5l3-5z" fill="#ffcc00"/>`;
+  return `<svg viewBox="0 0 48 52" aria-hidden="true">${b}</svg>`;
+}
+
+// 큰 배경 장면
+function scene(kind, night){
+  const skies = {
+    sun:     night?['#0b1a3a','#28407a']:['#1f7ae0','#8cc8ff'],
+    partly:  night?['#0e1c38','#34496f']:['#3b88d8','#a8d4fa'],
+    cloud:   night?['#1a2230','#3a4658']:['#6f87a3','#b9c8d8'],
+    fog:     night?['#22272f','#4a525e']:['#98a6b5','#d7dee6'],
+    drizzle: night?['#18202c','#36414f']:['#5b7590','#a3b4c6'],
+    rain:    night?['#121a26','#2d3a4c']:['#46607c','#8ea2b8'],
+    snow:    night?['#1c2638','#4a5a76']:['#8fa9c8','#e3ecf6'],
+    storm:   night?['#0d1018','#2a2f3d']:['#363f52','#6d7890']
+  };
+  const [a,b] = skies[kind] || skies.cloud;
+  $('hero').style.setProperty('--sky', `linear-gradient(180deg,${a},${b})`);
+  let s = '';
+  // 먼 산과 도시 실루엣 (깊이감)
+  const hill = (y,col,op) => `<path d="M0 ${y} C200 ${y-60} 350 ${y-20} 520 ${y-50} S880 ${y-10} 1000 ${y-55} S1150 ${y-30} 1200 ${y-40} V600 H0Z" fill="${col}" opacity="${op}"/>`;
+  if (kind==='sun' || kind==='partly'){
+    s += night
+      ? '<circle cx="930" cy="150" r="70" fill="#fff3c4"/><circle cx="960" cy="130" r="64" fill="'+a+'"/>'
+      : '<circle cx="930" cy="160" r="150" fill="#fff" opacity=".12"/><circle cx="930" cy="160" r="90" fill="#ffd24a"/><circle cx="910" cy="140" r="60" fill="#ffe27a"/>';
+    if (night) s += Array.from({length:40},(_,i)=>`<circle cx="${(i*137)%1200}" cy="${(i*59)%300}" r="${i%3?1.2:2}" fill="#fff" opacity=".7"/>`).join('');
+  }
+  const cl = (x,y,sc,col,op) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${op}"><path d="M0 60h220a50 50 0 0 0 0-100 70 70 0 0 0-130 10 45 45 0 0 0-90 90z" fill="${col}"/><path d="M0 60h220a50 50 0 0 0 30-12H-20z" fill="#000" opacity=".08"/></g>`;
+  const ccol = night ? '#5a6a82' : '#ffffff';
+  if (kind==='partly') s += `<g class="drift">${cl(700,230,.9,ccol,.95)}${cl(120,120,.6,ccol,.7)}</g>`;
+  if (['cloud','drizzle','rain','snow','storm','fog'].includes(kind)){
+    const dc = kind==='storm' ? '#4a5266' : kind==='rain' ? '#7d8ea3' : night ? '#4e5c72' : '#e9eef4';
+    s += `<g class="drift">${cl(-40,90,1.1,dc,.9)}${cl(520,60,1.3,dc,.95)}${cl(900,150,1,dc,.85)}${cl(250,200,.8,dc,.7)}</g>`;
+  }
+  if (kind==='rain' || kind==='drizzle' || kind==='storm'){
+    const n = kind==='drizzle'?50:110;
+    s += `<g class="fall" stroke="#cfe3ff" stroke-width="2" opacity=".55" stroke-linecap="round">`+
+      Array.from({length:n},(_,i)=>{const x=(i*97)%1200, y=220+(i*53)%340; return `<path d="M${x} ${y}l-8 22"/>`}).join('')+'</g>';
+  }
+  if (kind==='snow'){
+    s += '<g class="fall" fill="#fff" opacity=".85">'+Array.from({length:90},(_,i)=>`<circle cx="${(i*89)%1200}" cy="${200+(i*47)%360}" r="${2+i%3}"/>`).join('')+'</g>';
+  }
+  if (kind==='storm') s += '<path d="M640 230l-50 120h50l-30 110 100-150h-55l40-80z" fill="#ffe14a" opacity=".9"/>';
+  if (kind==='fog') s += Array.from({length:6},(_,i)=>`<rect x="-50" y="${260+i*50}" width="1300" height="26" rx="13" fill="#fff" opacity="${.18+i*.03}"/>`).join('');
+  s += hill(520, night?'#000':'#0b2545', .18) + hill(570, night?'#000':'#0b2545', .28);
+  $('scene').innerHTML = s;
+}
+
+const DOW = ['일','월','화','수','목','금','토'];
+const fmtDay = d => `${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+const hhmm = s => s.slice(11,16);
+const parseLocal = s => { const [d,t='00:00'] = s.split('T'); const [y,m,dd] = d.split('-').map(Number); const [h,mi] = t.split(':').map(Number); return new Date(y,m-1,dd,h,mi); };
+const windDir = deg => ['북','북동','동','남동','남','남서','서','북서'][Math.round(deg/45)%8];
+const uvText = u => u<3?'낮음':u<6?'보통':u<8?'높음':u<11?'매우 높음':'위험';
+
+let current = null;
+
+function load(){ try { return JSON.parse(localStorage.getItem('wx-city')); } catch { return null; } }
+function save(c){ try { localStorage.setItem('wx-city', JSON.stringify(c)); } catch {} }
+
+function chips(){
+  $('chips').innerHTML = CITIES.map((c,i)=>`<button type="button" data-i="${i}" aria-pressed="${current && current.name===c.name}">${c.name}</button>`).join('');
+}
+
+function msg(t){ const m=$('msg'); m.textContent=t||''; m.classList.toggle('show',!!t); }
+
+async function show(city){
+  current = city; save(city); chips(); msg('');
+  $('place').textContent = city.name;
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude='+city.lat+'&longitude='+city.lon+
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl'+
+    '&hourly=temperature_2m,precipitation_probability,weather_code,is_day'+
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max'+
+    '&timezone=auto&forecast_days=7&wind_speed_unit=ms';
+  try{
+    const r = await fetch(url);
+    if(!r.ok) throw new Error(r.status);
+    render(await r.json());
+  }catch(e){
+    msg('날씨 정보를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+  }
+}
+
+function render(d){
+  const c = d.current, dl = d.daily, h = d.hourly;
+  const night = !c.is_day;
+  const [txt, kind] = wmo(c.weather_code);
+  scene(kind, night);
+  const now = parseLocal(c.time);
+  $('date').textContent = fmtDay(now) + ' ' + hhmm(c.time) + ' 기준';
+  $('temp').innerHTML = Math.round(c.temperature_2m) + '<sup>°</sup>';
+  $('desc').textContent = txt;
+  $('hilo').textContent = `최고 ${Math.round(dl.temperature_2m_max[0])}° · 최저 ${Math.round(dl.temperature_2m_min[0])}° · 체감 ${Math.round(c.apparent_temperature)}°`;
+
+  const stats = [
+    ['습도', c.relative_humidity_2m+'%'],
+    ['바람', c.wind_speed_10m.toFixed(1)+' m/s'],
+    ['강수 확률', (dl.precipitation_probability_max[0] ?? 0)+'%'],
+    ['자외선', uvText(dl.uv_index_max[0] ?? 0)]
+  ];
+  $('stats').innerHTML = stats.map(([k,v])=>`<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+
+  // 시간별: 현재 시각부터 24시간
+  const start = Math.max(0, h.time.findIndex(t => t.slice(0,13) >= c.time.slice(0,13)));
+  const hrs = [];
+  for (let i=start; i<Math.min(start+24, h.time.length); i++){
+    const [, k] = wmo(h.weather_code[i]);
+    const hr = Number(h.time[i].slice(11,13));
+    hrs.push(`<div class="hr${i===start?' on':''}"><small>${i===start?'지금':(hr<12?'오전 ':'오후 ')+((hr%12)||12)+'시'}</small>${icon(k,!h.is_day[i])}<div class="t">${Math.round(h.temperature_2m[i])}°</div><div class="p">${h.precipitation_probability[i] ?? 0}%</div></div>`);
+  }
+  $('hours').innerHTML = hrs.join('');
+
+  // 7일
+  const lo = Math.min(...dl.temperature_2m_min), hi = Math.max(...dl.temperature_2m_max), span = (hi-lo)||1;
+  $('days').innerHTML = dl.time.map((t,i)=>{
+    const dt = parseLocal(t); const [dtxt,k] = wmo(dl.weather_code[i]);
+    const mn = dl.temperature_2m_min[i], mx = dl.temperature_2m_max[i];
+    return `<div class="day"><div class="n">${i===0?'오늘':i===1?'내일':DOW[dt.getDay()]+'요일'}<small>${dt.getMonth()+1}/${dt.getDate()} · ${dtxt}</small></div>${icon(k,false)}<div class="p">${dl.precipitation_probability_max[i] ?? 0}%</div><div class="track"><i style="left:${(mn-lo)/span*100}%;width:${(mx-mn)/span*100}%"></i></div><div class="lo">${Math.round(mn)}°</div><div class="hi">${Math.round(mx)}°</div></div>`;
+  }).join('');
+
+  const uv = dl.uv_index_max[0] ?? 0;
+  const det = [
+    ['일출 · 일몰', hhmm(dl.sunrise[0])+' · '+hhmm(dl.sunset[0]), '낮의 길이 '+dayLen(dl.sunrise[0],dl.sunset[0])],
+    ['자외선 지수', uv.toFixed(1), uvText(uv), Math.min(uv/11,1)*100],
+    ['바람', c.wind_speed_10m.toFixed(1)+' m/s', windDir(c.wind_direction_10m)+'풍'],
+    ['오늘 강수량', (dl.precipitation_sum[0] ?? 0).toFixed(1)+' mm', '강수 확률 '+(dl.precipitation_probability_max[0] ?? 0)+'%'],
+    ['습도', c.relative_humidity_2m+'%', c.relative_humidity_2m>70?'습한 편':c.relative_humidity_2m<35?'건조한 편':'쾌적', c.relative_humidity_2m],
+    ['기압', Math.round(c.pressure_msl)+' hPa', '해면 기압']
+  ];
+  $('detail').innerHTML = det.map(([k,v,p,m])=>`<div class="info"><span>${k}</span><b>${esc(v)}</b><p>${esc(p)}</p>${m!=null?`<div class="meter"><i style="width:${m}%"></i></div>`:''}</div>`).join('');
+}
+
+function dayLen(a,b){ const m = (parseLocal(b)-parseLocal(a))/60000; return Math.floor(m/60)+'시간 '+Math.round(m%60)+'분'; }
+
+// 검색
+let timer;
+$('q').addEventListener('input', () => {
+  clearTimeout(timer);
+  const q = $('q').value.trim();
+  if (q.length < 1){ $('sugg').hidden = true; return; }
+  timer = setTimeout(() => search(q), 300);
+});
+async function search(q){
+  try{
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=ko&name='+encodeURIComponent(q));
+    const j = await r.json();
+    const list = j.results || [];
+    const s = $('sugg');
+    if (!list.length){ s.innerHTML = '<button type="button" disabled>검색 결과가 없습니다</button>'; s.hidden=false; return; }
+    s.innerHTML = list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)}<small style="color:#6b7a8c"> · ${esc([p.admin1,p.country].filter(Boolean).join(', '))}</small></button>`).join('');
+    s.hidden = false;
+    s.onclick = e => { const b = e.target.closest('button[data-i]'); if(!b) return; const p = list[b.dataset.i]; s.hidden=true; $('q').value=''; show({name:p.name,lat:p.latitude,lon:p.longitude}); };
+  }catch{ /* 검색 실패는 조용히 무시 */ }
+}
+$('f').addEventListener('submit', e => { e.preventDefault(); const b = $('sugg').querySelector('button[data-i]'); if (b) b.click(); });
+document.addEventListener('click', e => { if (!$('f').contains(e.target)) $('sugg').hidden = true; });
+
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(CITIES[b.dataset.i]); });
+
+$('geo').addEventListener('click', () => {
+  if (!navigator.geolocation){ msg('이 브라우저는 위치 정보를 지원하지 않습니다.'); return; }
+  msg('현재 위치를 찾는 중…');
+  navigator.geolocation.getCurrentPosition(
+    p => show({name:'현재 위치', lat:+p.coords.latitude.toFixed(4), lon:+p.coords.longitude.toFixed(4)}),
+    () => msg('위치 권한이 없어 현재 위치를 가져올 수 없습니다. 도시를 검색해 주세요.'),
+    {timeout:10000}
+  );
+});
+
+show(load() || CITIES[0]);
+setInterval(() => current && show(current), 15*60*1000);
+}
+</script>
+</body>
+</html>
